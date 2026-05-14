@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   Image,
   SafeAreaView,
@@ -12,43 +13,31 @@ import {
   View,
 } from "react-native";
 import ResultCard from "@/components/ResultCard";
+import {
+  GeminiIdentifyError,
+  identifySpeciesFromImage,
+} from "@/services/geminiIdentify";
 import { pickFromGallery, takePhoto } from "@/services/imagePicker";
 import { SpeciesInfo } from "@/types/species";
 
 const { width } = Dimensions.get("window");
-
-// Dummy data for demonstration
-const DUMMY_SPECIES_DATA: SpeciesInfo = {
-  category: "animal",
-  commonName: "Red Fox",
-  scientificName: "Vulpes vulpes",
-  description:
-    "The red fox is the largest of the true foxes and one of the most widely distributed members of the order Carnivora, being present across the entire Northern Hemisphere including most of North America, Europe and Asia, plus parts of North Africa.",
-  habitat:
-    "Red foxes are highly adaptable and can thrive in a wide variety of habitats including forests, grasslands, mountains, deserts, and urban areas. They prefer mixed vegetation communities and edge habitats where different ecosystems meet.",
-  diet: "Red foxes are omnivorous and opportunistic feeders. Their diet includes small mammals (especially rodents), rabbits, birds, insects, fruits, and berries. In urban areas, they may also scavenge human food waste.",
-  behavior:
-    "Red foxes are primarily nocturnal or crepuscular hunters, though they may be active during the day in areas with little human disturbance. They are solitary hunters and use a characteristic high pounce to catch prey hidden in vegetation or snow.",
-  funFacts: [
-    "Red foxes can hear a mouse squeak from 100 feet away",
-    "They use Earth's magnetic field to hunt prey under snow",
-    "A fox's tail helps them balance and keeps them warm in winter",
-    "They have excellent night vision and can see in near-total darkness",
-  ],
-  conservationStatus: "Least Concern",
-};
 
 type AppScreen = "home" | "preview" | "result";
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>("home");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
+  const [imageMimeType, setImageMimeType] = useState("image/jpeg");
+  const [speciesResult, setSpeciesResult] = useState<SpeciesInfo | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const handleCamera = async () => {
     const result = await takePhoto();
     if (result.success && result.uri) {
       setSelectedImage(result.uri);
+      setImageBase64(result.base64 ?? null);
+      setImageMimeType(result.mimeType ?? "image/jpeg");
       setScreen("preview");
     }
   };
@@ -57,31 +46,64 @@ export default function App() {
     const result = await pickFromGallery();
     if (result.success && result.uri) {
       setSelectedImage(result.uri);
+      setImageBase64(result.base64 ?? null);
+      setImageMimeType(result.mimeType ?? "image/jpeg");
       setScreen("preview");
     }
   };
 
-  const handleIdentify = () => {
+  const handleIdentify = async () => {
+    if (!imageBase64) {
+      Alert.alert(
+        "Could not read image",
+        "Please take or choose another photo and try again."
+      );
+      return;
+    }
+
     setIsAnalyzing(true);
-    // Simulate API call delay
-    setTimeout(() => {
-      setIsAnalyzing(false);
+    try {
+      const data = await identifySpeciesFromImage({
+        base64: imageBase64,
+        mimeType: imageMimeType,
+      });
+      setSpeciesResult(data);
       setScreen("result");
-    }, 1500);
+    } catch (e) {
+      const title =
+        e instanceof GeminiIdentifyError && e.code === "MISSING_API_KEY"
+          ? "Configuration"
+          : "Identification failed";
+      const message =
+        e instanceof GeminiIdentifyError
+          ? e.message
+          : e instanceof Error
+            ? e.message
+            : String(e);
+      Alert.alert(title, message);
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const handleReset = () => {
     setScreen("home");
     setSelectedImage(null);
+    setImageBase64(null);
+    setImageMimeType("image/jpeg");
+    setSpeciesResult(null);
   };
 
   const handleRetake = () => {
     setSelectedImage(null);
+    setImageBase64(null);
+    setImageMimeType("image/jpeg");
+    setSpeciesResult(null);
     setScreen("home");
   };
 
   // Result Screen
-  if (screen === "result" && selectedImage) {
+  if (screen === "result" && selectedImage && speciesResult) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar style="dark" />
@@ -92,7 +114,7 @@ export default function App() {
           <Text style={styles.resultHeaderTitle}>Identification Result</Text>
           <View style={styles.headerSpacer} />
         </View>
-        <ResultCard data={DUMMY_SPECIES_DATA} imageUri={selectedImage} />
+        <ResultCard data={speciesResult} imageUri={selectedImage} />
         <View style={styles.resultFooter}>
           <TouchableOpacity style={styles.newScanButton} onPress={handleReset}>
             <Ionicons name="scan" size={20} color="#fff" />
