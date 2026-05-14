@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Animal Identifier",
+    "slug": "animal-identifier",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f172a"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yourname.animalidentifier",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app needs access to your camera to take photos of animals and insects for identification.",
+        "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to select images of animals and insects for identification."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0f172a"
+      },
+      "package": "com.yourname.animalidentifier",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "This app needs access to your photos to identify animals and insects.",
+          "cameraPermission": "This app needs access to your camera to take photos of animals and insects."
+        }
+      ]
+    ]
+  }
+}
